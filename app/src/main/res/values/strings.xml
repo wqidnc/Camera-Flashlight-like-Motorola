@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moto Camera Gesture</string>
+    <string name="notification_channel_name">Servicio de Gesto de Cámara</string>
+    <string name="notification_title">Detección de Gesto Activa</string>
+    <string name="notification_text">Gira la muñeca 2 veces rápidamente para abrir la cámara</string>
+</resources>
