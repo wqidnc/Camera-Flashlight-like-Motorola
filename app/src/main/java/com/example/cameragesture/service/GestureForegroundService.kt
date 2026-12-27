@@ -1,6 +1,5 @@
 package com.example.cameragesture.service
 
-import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,22 +18,20 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import com.example.cameragesture.R
 import com.example.cameragesture.data.PreferencesRepository
 import com.example.cameragesture.flashlight.FlashlightManager
 import com.example.cameragesture.sensor.ChopGestureDetector
 import com.example.cameragesture.sensor.WristTwistDetector
+import com.example.cameragesture.ui.CameraBridgeActivity
 import com.example.cameragesture.ui.MainActivity
 
 class GestureForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "gesture_service_channel"
-        const val CAMERA_LAUNCH_CHANNEL_ID = "camera_launch_channel"
         const val NOTIFICATION_ID = 1001
-        const val NOTIFICATION_ID_CAMERA = 1002
 
         const val ACTION_START = "com.example.cameragesture.action.START"
         const val ACTION_STOP = "com.example.cameragesture.action.STOP"
@@ -228,16 +225,6 @@ class GestureForegroundService : Service() {
                 setShowBadge(false)
             }
             manager.createNotificationChannel(serviceChannel)
-
-            val cameraLaunchChannel = NotificationChannel(
-                CAMERA_LAUNCH_CHANNEL_ID,
-                "Apertura de Cámara",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Canal prioritario para abrir la cámara desde segundo plano"
-                setShowBadge(true)
-            }
-            manager.createNotificationChannel(cameraLaunchChannel)
         }
     }
 
@@ -320,59 +307,12 @@ class GestureForegroundService : Service() {
     }
 
     private fun launchCamera() {
-        val keyguardManager = getSystemService(KeyguardManager::class.java)
-        val isLocked = keyguardManager?.isKeyguardLocked == true
-
-        val action = if (isLocked) {
-            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE
-        } else {
-            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-        }
-
-        val cameraIntent = Intent(action).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            (System.currentTimeMillis() % 10000).toInt(),
-            cameraIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val cameraNotification = NotificationCompat.Builder(this, CAMERA_LAUNCH_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setContentTitle("Moto-Gesture")
-                .setContentText("Abriendo cámara...")
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setFullScreenIntent(pendingIntent, true)
-                .setAutoCancel(true)
-                .build()
-
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager.notify(NOTIFICATION_ID_CAMERA, cameraNotification)
-        }
-
+        val intent = Intent(this, CameraBridgeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val options = android.app.ActivityOptions.makeBasic().apply {
-                    setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                }
-                pendingIntent.send(options.toBundle())
-            } else {
-                pendingIntent.send()
-            }
+            startActivity(intent)
         } catch (e: Exception) {
-            try {
-                startActivity(cameraIntent)
-            } catch (ex: Exception) {
-                ex.printStackTrace()
-            }
+            android.util.Log.e("MotoGesture", "No se pudo abrir la cámara", e)
         }
     }
 

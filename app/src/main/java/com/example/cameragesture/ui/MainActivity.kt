@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -408,7 +409,7 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Optimización de Segundo Plano (Universal)",
+                            text = "Permisos de Segundo Plano (Xiaomi/MIUI)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -416,12 +417,30 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Para que la cámara y linterna funcionen siempre con la pantalla apagada en cualquier marca (Xiaomi, Samsung, Motorola, OPPO, RealMe, Pixel, Huawei, etc.), concede estos permisos:",
+                        text = "Para abrir la cámara fuera de la app en Xiaomi/Redmi/POCO, debes activar manualmente dos permisos en la configuración de la app:",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "1. Mostrar sobre otras aplicaciones\n2. Mostrar ventanas emergentes mientras se ejecuta en segundo plano",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !uiState.isNotificationPermissionGranted) {
                         OutlinedButton(
@@ -443,13 +462,17 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                     ) {
                         Icon(imageVector = Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            if (uiState.isOverlayPermissionGranted)
-                                "✓ Ventanas emergentes / Mostrar sobre apps (OK)"
-                            else
-                                "Permiso: Mostrar sobre otras apps / Popups",
-                            fontSize = 12.sp
-                        )
+                        Text("1. Abrir Ajustes: Mostrar sobre otras apps", fontSize = 12.sp)
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Button(
+                        onClick = { viewModel.openXiaomiAutostartSettings(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("2. Abrir Información de App / Permisos Xiaomi", fontSize = 12.sp)
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -465,19 +488,9 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                             if (uiState.isBatteryOptimizationIgnored)
                                 "✓ Ahorro de batería: Sin restricciones (OK)"
                             else
-                                "Ahorro de Batería -> Sin restricciones",
+                                "3. Ahorro de batería -> Sin restricciones",
                             fontSize = 12.sp
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Button(
-                        onClick = { viewModel.openXiaomiAutostartSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Inicio Automático / Autostart (Xiaomi/Oppo/Realme)", fontSize = 12.sp)
                     }
                 }
             }
