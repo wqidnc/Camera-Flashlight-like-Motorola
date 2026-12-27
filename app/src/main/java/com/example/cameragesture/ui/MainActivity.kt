@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ScreenLockPortrait
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -134,7 +135,7 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                 .padding(innerPadding)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Card(
                 colors = CardDefaults.cardColors(
@@ -149,7 +150,7 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -160,17 +161,17 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
                             contentDescription = null,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(34.dp),
                             tint = if (uiState.isServiceEnabled)
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
                                 text = if (uiState.isServiceEnabled) "Moto-Gesture Activo" else "Servicio Desactivado",
-                                fontSize = 18.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (uiState.isServiceEnabled)
                                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -179,7 +180,7 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                             )
                             Text(
                                 text = "Detección continua en segundo plano",
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 color = if (uiState.isServiceEnabled)
                                     MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 else
@@ -198,111 +199,50 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Cámara (Giro de Muñeca)",
+                            text = "Cámara (Doble Giro de Muñeca)",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp
+                            fontSize = 15.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Gira la muñeca 2 veces de forma rápida para abrir la cámara al instante.",
-                        fontSize = 13.sp,
+                        text = "Gira la muñeca 2 veces rápidamente para abrir la cámara de tu teléfono.",
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    Text(text = "Sensibilidad de cámara:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        WristTwistDetector.Sensitivity.entries.forEach { sensitivity ->
-                            FilterChip(
-                                selected = uiState.cameraSensitivity == sensitivity,
-                                onClick = { viewModel.setCameraSensitivity(sensitivity) },
-                                label = {
-                                    Text(
-                                        when (sensitivity) {
-                                            WristTwistDetector.Sensitivity.LOW -> "Baja"
-                                            WristTwistDetector.Sensitivity.MEDIUM -> "Media"
-                                            WristTwistDetector.Sensitivity.HIGH -> "Alta"
-                                        }
-                                    )
-                                },
-                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.FlashlightOn,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "Linterna (Gesto Saludar / Hacha)",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
-                            )
-                        }
-                        Switch(
-                            checked = uiState.isFlashlightGestureEnabled,
-                            onCheckedChange = { viewModel.toggleFlashlightGesture(it) }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Agita el teléfono verticalmente 2 veces en gesto de cortar / saludar para encender o apagar la linterna.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    if (uiState.isFlashlightGestureEnabled) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(text = "Sensibilidad de linterna:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            ChopGestureDetector.Sensitivity.entries.forEach { sensitivity ->
+                        Text(text = "Sensibilidad:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Row {
+                            WristTwistDetector.Sensitivity.entries.forEach { sensitivity ->
                                 FilterChip(
-                                    selected = uiState.flashlightSensitivity == sensitivity,
-                                    onClick = { viewModel.setFlashlightSensitivity(sensitivity) },
+                                    selected = uiState.cameraSensitivity == sensitivity,
+                                    onClick = { viewModel.setCameraSensitivity(sensitivity) },
                                     label = {
                                         Text(
                                             when (sensitivity) {
-                                                ChopGestureDetector.Sensitivity.LOW -> "Baja"
-                                                ChopGestureDetector.Sensitivity.MEDIUM -> "Media"
-                                                ChopGestureDetector.Sensitivity.HIGH -> "Alta"
-                                            }
+                                                WristTwistDetector.Sensitivity.LOW -> "Baja"
+                                                WristTwistDetector.Sensitivity.MEDIUM -> "Media"
+                                                WristTwistDetector.Sensitivity.HIGH -> "Alta"
+                                            },
+                                            fontSize = 11.sp
                                         )
                                     },
-                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 2.dp)
                                 )
                             }
                         }
@@ -314,40 +254,66 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.ScreenLockPortrait,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Funcionar con Pantalla Apagada",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.FlashlightOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Mantiene los sensores activos con ahorro de energía cuando el celular está bloqueado.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Linterna (Doble Golpe Hacha)",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
                             )
                         }
+                        Switch(
+                            checked = uiState.isFlashlightGestureEnabled,
+                            onCheckedChange = { viewModel.toggleFlashlightGesture(it) }
+                        )
                     }
-                    Switch(
-                        checked = uiState.isScreenOffDetectionEnabled,
-                        onCheckedChange = { viewModel.toggleScreenOffDetection(it) }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "2 golpes secos verticales estilo hacha/saludar para encender o apagar la linterna.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    if (uiState.isFlashlightGestureEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Sensibilidad:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Row {
+                                ChopGestureDetector.Sensitivity.entries.forEach { sensitivity ->
+                                    FilterChip(
+                                        selected = uiState.flashlightSensitivity == sensitivity,
+                                        onClick = { viewModel.setFlashlightSensitivity(sensitivity) },
+                                        label = {
+                                            Text(
+                                                when (sensitivity) {
+                                                    ChopGestureDetector.Sensitivity.LOW -> "Baja"
+                                                    ChopGestureDetector.Sensitivity.MEDIUM -> "Media"
+                                                    ChopGestureDetector.Sensitivity.HIGH -> "Alta"
+                                                },
+                                                fontSize = 11.sp
+                                            )
+                                        },
+                                        modifier = Modifier.padding(horizontal = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -355,48 +321,85 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Vibration,
+                            imageVector = Icons.Default.Settings,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Vibración al Activar",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ajustes Adicionales",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Default.ScreenLockPortrait,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Vibrar al detectar el gesto de cámara o linterna",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Pantalla Apagada / Bloqueada",
+                                fontSize = 13.sp
                             )
                         }
+                        Switch(
+                            checked = uiState.isScreenOffDetectionEnabled,
+                            onCheckedChange = { viewModel.toggleScreenOffDetection(it) },
+                            modifier = Modifier.scale(0.85f)
+                        )
                     }
-                    Switch(
-                        checked = uiState.isVibrationEnabled,
-                        onCheckedChange = { viewModel.toggleVibration(it) }
-                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Default.Vibration,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Vibración Háptica al Activar",
+                                fontSize = 13.sp
+                            )
+                        }
+                        Switch(
+                            checked = uiState.isVibrationEnabled,
+                            onCheckedChange = { viewModel.toggleVibration(it) },
+                            modifier = Modifier.scale(0.85f)
+                        )
+                    }
                 }
             }
 
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
                 ),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.BatteryAlert,
@@ -405,13 +408,20 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Permisos Obligatorios Xiaomi",
+                            text = "Optimización de Segundo Plano (Universal)",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Para que la cámara y linterna funcionen siempre con la pantalla apagada en cualquier marca (Xiaomi, Samsung, Motorola, OPPO, RealMe, Pixel, Huawei, etc.), concede estos permisos:",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !uiState.isNotificationPermissionGranted) {
                         OutlinedButton(
@@ -419,11 +429,11 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Notifications, contentDescription = null)
+                            Icon(imageVector = Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Otorgar Permiso de Notificaciones")
+                            Text("Otorgar Permiso de Notificaciones", fontSize = 12.sp)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
 
                     OutlinedButton(
@@ -431,41 +441,43 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.Layers, contentDescription = null)
+                        Icon(imageVector = Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (uiState.isOverlayPermissionGranted)
-                                "✓ Ventanas emergentes / Sobrescribir (OK)"
+                                "✓ Ventanas emergentes / Mostrar sobre apps (OK)"
                             else
-                                "Permiso: Mostrar sobre otras apps / Popups"
+                                "Permiso: Mostrar sobre otras apps / Popups",
+                            fontSize = 12.sp
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     OutlinedButton(
                         onClick = { viewModel.openBatteryOptimizationSettings(context) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.BatteryAlert, contentDescription = null)
+                        Icon(imageVector = Icons.Default.BatteryAlert, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (uiState.isBatteryOptimizationIgnored)
                                 "✓ Ahorro de batería: Sin restricciones (OK)"
                             else
-                                "Ahorro de batería -> Sin restricciones"
+                                "Ahorro de Batería -> Sin restricciones",
+                            fontSize = 12.sp
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Button(
                         onClick = { viewModel.openXiaomiAutostartSettings(context) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Abrir Permiso de Inicio Automático (Autostart)")
+                        Text("Inicio Automático / Autostart (Xiaomi/Oppo/Realme)", fontSize = 12.sp)
                     }
                 }
             }
@@ -488,11 +500,11 @@ fun AnimatedHeroLogo() {
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(40.dp)
+        modifier = Modifier.size(38.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
+                .size(36.dp)
                 .scale(scale)
                 .clip(CircleShape)
                 .background(
@@ -508,7 +520,7 @@ fun AnimatedHeroLogo() {
             imageVector = Icons.Default.CameraAlt,
             contentDescription = null,
             tint = Color(0xFF00E676),
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         )
     }
 }
