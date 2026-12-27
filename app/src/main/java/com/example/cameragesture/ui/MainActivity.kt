@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +89,17 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val isXiaomiDevice = remember {
+        val manufacturer = Build.MANUFACTURER
+        val brand = Build.BRAND
+        manufacturer.contains("Xiaomi", ignoreCase = true) ||
+                brand.contains("Xiaomi", ignoreCase = true) ||
+                manufacturer.contains("Redmi", ignoreCase = true) ||
+                brand.contains("Redmi", ignoreCase = true) ||
+                manufacturer.contains("Poco", ignoreCase = true) ||
+                brand.contains("Poco", ignoreCase = true)
+    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -409,7 +421,7 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Permisos de Segundo Plano (Xiaomi/MIUI)",
+                            text = "Permisos de Segundo Plano",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -417,28 +429,10 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Para abrir la cámara fuera de la app en Xiaomi/Redmi/POCO, debes activar manualmente dos permisos en la configuración de la app:",
+                        text = "Concede estos permisos para permitir abrir la cámara y linterna continuamente en segundo plano:",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                     )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "1. Mostrar sobre otras aplicaciones\n2. Mostrar ventanas emergentes mientras se ejecuta en segundo plano",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -462,17 +456,13 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                     ) {
                         Icon(imageVector = Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("1. Abrir Ajustes: Mostrar sobre otras apps", fontSize = 12.sp)
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Button(
-                        onClick = { viewModel.openXiaomiAutostartSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("2. Abrir Información de App / Permisos Xiaomi", fontSize = 12.sp)
+                        Text(
+                            if (uiState.isOverlayPermissionGranted)
+                                "✓ Mostrar sobre otras apps (Concedido)"
+                            else
+                                "Permiso: Mostrar sobre otras apps",
+                            fontSize = 12.sp
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -486,11 +476,42 @@ fun GestureSettingsScreen(viewModel: MainViewModel) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (uiState.isBatteryOptimizationIgnored)
-                                "✓ Ahorro de batería: Sin restricciones (OK)"
+                                "✓ Ahorro de batería: Sin restricciones (Concedido)"
                             else
-                                "3. Ahorro de batería -> Sin restricciones",
+                                "Ahorro de Batería -> Sin restricciones",
                             fontSize = 12.sp
                         )
+                    }
+
+                    if (isXiaomiDevice) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Requisito Especial Xiaomi / MIUI / HyperOS:",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Entra a la información de la app -> Otros Permisos y ACTIVA manualmente 'Mostrar ventanas emergentes mientras se ejecuta en segundo plano'.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { viewModel.openAppDetailsSettings(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Abrir Información de App (Otros Permisos Xiaomi)", fontSize = 12.sp)
+                        }
                     }
                 }
             }
