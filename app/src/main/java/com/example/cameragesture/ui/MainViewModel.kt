@@ -1,14 +1,18 @@
 package com.example.cameragesture.ui
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import com.example.cameragesture.data.PreferencesRepository
+import com.example.cameragesture.sensor.ChopGestureDetector
 import com.example.cameragesture.sensor.WristTwistDetector
 import com.example.cameragesture.service.GestureForegroundService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,10 +22,14 @@ import kotlinx.coroutines.flow.update
 
 data class MainUiState(
     val isServiceEnabled: Boolean = true,
-    val sensitivity: WristTwistDetector.Sensitivity = WristTwistDetector.Sensitivity.MEDIUM,
+    val cameraSensitivity: WristTwistDetector.Sensitivity = WristTwistDetector.Sensitivity.MEDIUM,
+    val isFlashlightGestureEnabled: Boolean = true,
+    val flashlightSensitivity: ChopGestureDetector.Sensitivity = ChopGestureDetector.Sensitivity.MEDIUM,
+    val isScreenOffDetectionEnabled: Boolean = true,
     val isVibrationEnabled: Boolean = true,
     val isOverlayPermissionGranted: Boolean = false,
-    val isBatteryOptimizationIgnored: Boolean = false
+    val isBatteryOptimizationIgnored: Boolean = false,
+    val isNotificationPermissionGranted: Boolean = true
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -31,7 +39,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(
         MainUiState(
             isServiceEnabled = prefs.isServiceEnabled(),
-            sensitivity = WristTwistDetector.Sensitivity.valueOf(prefs.getSensitivity()),
+            cameraSensitivity = WristTwistDetector.Sensitivity.valueOf(prefs.getSensitivity()),
+            isFlashlightGestureEnabled = prefs.isFlashlightGestureEnabled(),
+            flashlightSensitivity = ChopGestureDetector.Sensitivity.valueOf(prefs.getFlashlightSensitivity()),
+            isScreenOffDetectionEnabled = prefs.isScreenOffDetectionEnabled(),
             isVibrationEnabled = prefs.isVibrationEnabled()
         )
     )
@@ -56,10 +67,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             true
         }
 
+        val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+
         _uiState.update {
             it.copy(
                 isOverlayPermissionGranted = hasOverlay,
-                isBatteryOptimizationIgnored = isIgnoringBattery
+                isBatteryOptimizationIgnored = isIgnoringBattery,
+                isNotificationPermissionGranted = hasNotif
             )
         }
     }
@@ -76,13 +94,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSensitivity(sensitivity: WristTwistDetector.Sensitivity) {
+    fun toggleFlashlightGesture(enabled: Boolean) {
         val context = getApplication<Application>()
-        prefs.setSensitivity(sensitivity.name)
-        _uiState.update { it.copy(sensitivity = sensitivity) }
+        prefs.setFlashlightGestureEnabled(enabled)
+        _uiState.update { it.copy(isFlashlightGestureEnabled = enabled) }
 
         if (uiState.value.isServiceEnabled) {
-            GestureForegroundService.updateSensitivity(context)
+            GestureForegroundService.updateConfig(context)
+        }
+    }
+
+    fun toggleScreenOffDetection(enabled: Boolean) {
+        val context = getApplication<Application>()
+        prefs.setScreenOffDetectionEnabled(enabled)
+        _uiState.update { it.copy(isScreenOffDetectionEnabled = enabled) }
+
+        if (uiState.value.isServiceEnabled) {
+            GestureForegroundService.updateConfig(context)
+        }
+    }
+
+    fun setCameraSensitivity(sensitivity: WristTwistDetector.Sensitivity) {
+        val context = getApplication<Application>()
+        prefs.setSensitivity(sensitivity.name)
+        _uiState.update { it.copy(cameraSensitivity = sensitivity) }
+
+        if (uiState.value.isServiceEnabled) {
+            GestureForegroundService.updateConfig(context)
+        }
+    }
+
+    fun setFlashlightSensitivity(sensitivity: ChopGestureDetector.Sensitivity) {
+        val context = getApplication<Application>()
+        prefs.setFlashlightSensitivity(sensitivity.name)
+        _uiState.update { it.copy(flashlightSensitivity = sensitivity) }
+
+        if (uiState.value.isServiceEnabled) {
+            GestureForegroundService.updateConfig(context)
         }
     }
 

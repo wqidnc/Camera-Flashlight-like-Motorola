@@ -23,7 +23,7 @@ class WristTwistDetector(
 
     var sensitivity: Sensitivity = Sensitivity.MEDIUM
 
-    private var lastDirection = 0 // 1 = positive rotation, -1 = negative rotation
+    private var lastDirection = 0
     private var reversalCount = 0
     private var lastReversalTimestamp: Long = 0
     private var lastGestureTimestamp: Long = 0
@@ -31,9 +31,9 @@ class WristTwistDetector(
     private val gestureCooldownMs = 2000L
     private val maxInterTwistDelayMs = 650L
 
-    fun start() {
+    fun start(delay: Int = SensorManager.SENSOR_DELAY_GAME) {
         gyroscope?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, it, delay)
         }
     }
 

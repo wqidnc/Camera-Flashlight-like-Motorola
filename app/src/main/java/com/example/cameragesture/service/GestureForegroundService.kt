@@ -5,11 +5,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -17,6 +21,8 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import com.example.cameragesture.R
 import com.example.cameragesture.data.PreferencesRepository
+import com.example.cameragesture.flashlight.FlashlightManager
+import com.example.cameragesture.sensor.ChopGestureDetector
 import com.example.cameragesture.sensor.WristTwistDetector
 import com.example.cameragesture.ui.MainActivity
 
@@ -28,7 +34,8 @@ class GestureForegroundService : Service() {
 
         const val ACTION_START = "com.example.cameragesture.action.START"
         const val ACTION_STOP = "com.example.cameragesture.action.STOP"
-        const val ACTION_UPDATE_SENSITIVITY = "com.example.cameragesture.action.UPDATE_SENSITIVITY"
+        const val ACTION_UPDATE_CONFIG = "com.example.cameragesture.action.UPDATE_CONFIG"
+        const val ACTION_TOGGLE_FLASHLIGHT = "com.example.cameragesture.action.TOGGLE_FLASHLIGHT"
 
         fun startService(context: Context) {
             val intent = Intent(context, GestureForegroundService::class.java).apply {
@@ -48,46 +55,152 @@ class GestureForegroundService : Service() {
             context.startService(intent)
         }
 
-        fun updateSensitivity(context: Context) {
+        fun updateConfig(context: Context) {
             val intent = Intent(context, GestureForegroundService::class.java).apply {
-                action = ACTION_UPDATE_SENSITIVITY
+                action = ACTION_UPDATE_CONFIG
+            }
+            context.startService(intent)
+        }
+
+        fun toggleFlashlightDirect(context: Context) {
+            val intent = Intent(context, GestureForegroundService::class.java).apply {
+                action = ACTION_TOGGLE_FLASHLIGHT
             }
             context.startService(intent)
         }
     }
 
-    private lateinit var detector: WristTwistDetector
+    private lateinit var twistDetector: WristTwistDetector
+    private lateinit var chopDetector: ChopGestureDetector
+    private lateinit var flashlightManager: FlashlightManager
     private lateinit var prefs: PreferencesRepository
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var isScreenOn = true
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenOn = false
+                    adjustSensorSamplingRate()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    isScreenOn = true
+                    adjustSensorSamplingRate()
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         prefs = PreferencesRepository(this)
-        detector = WristTwistDetector(this) {
-            onGestureTriggered()
+        flashlightManager = FlashlightManager(this)
+
+        twistDetector = WristTwistDetector(this) {
+            onTwistGestureTriggered()
         }
+
+        chopDetector = ChopGestureDetector(this) {
+            onChopGestureTriggered()
+        }
+
+        acquireWakeLock()
+        registerScreenStateReceiver()
         createNotificationChannel()
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock == null) {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "MotoGesture:PartialWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+            }
+        }
+        if (wakeLock?.isHeld == false) {
+            wakeLock?.acquire(10 * 60 * 1000L)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        if (wakeLock?.isHeld == true) {
+            wakeLock?.release()
+        }
+    }
+
+    private fun registerScreenStateReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        registerReceiver(screenStateReceiver, filter)
+    }
+
+    private fun unregisterScreenStateReceiver() {
+        try {
+            unregisterReceiver(screenStateReceiver)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                detector.stop()
+                stopDetectors()
+                releaseWakeLock()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_UPDATE_SENSITIVITY -> {
-                val sensName = prefs.getSensitivity()
-                detector.sensitivity = WristTwistDetector.Sensitivity.valueOf(sensName)
+            ACTION_TOGGLE_FLASHLIGHT -> {
+                flashlightManager.toggleTorch()
+                if (prefs.isVibrationEnabled()) triggerVibration()
+                return START_STICKY
+            }
+            ACTION_UPDATE_CONFIG -> {
+                applyConfig()
             }
             else -> {
-                val sensName = prefs.getSensitivity()
-                detector.sensitivity = WristTwistDetector.Sensitivity.valueOf(sensName)
-                detector.start()
+                applyConfig()
                 startInForeground()
             }
         }
         return START_STICKY
+    }
+
+    private fun applyConfig() {
+        val twistSens = prefs.getSensitivity()
+        twistDetector.sensitivity = WristTwistDetector.Sensitivity.valueOf(twistSens)
+
+        val chopSens = prefs.getFlashlightSensitivity()
+        chopDetector.sensitivity = ChopGestureDetector.Sensitivity.valueOf(chopSens)
+
+        adjustSensorSamplingRate()
+    }
+
+    private fun adjustSensorSamplingRate() {
+        stopDetectors()
+
+        if (!prefs.isServiceEnabled()) return
+
+        val delay = if (isScreenOn) SensorManager.SENSOR_DELAY_GAME else SensorManager.SENSOR_DELAY_UI
+
+        if (prefs.isServiceEnabled()) {
+            twistDetector.start(delay)
+        }
+        if (prefs.isFlashlightGestureEnabled()) {
+            chopDetector.start(delay)
+        }
+    }
+
+    private fun stopDetectors() {
+        twistDetector.stop()
+        chopDetector.stop()
     }
 
     private fun startInForeground() {
@@ -111,7 +224,7 @@ class GestureForegroundService : Service() {
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notificación persistente para detectar movimiento de muñeca"
+                description = "Notificación de Moto-Gesture"
                 setShowBadge(false)
             }
             val manager = getSystemService(NotificationManager::class.java)
@@ -137,11 +250,14 @@ class GestureForegroundService : Service() {
             .build()
     }
 
-    private fun onGestureTriggered() {
-        if (prefs.isVibrationEnabled()) {
-            triggerVibration()
-        }
+    private fun onTwistGestureTriggered() {
+        if (prefs.isVibrationEnabled()) triggerVibration()
         launchCamera()
+    }
+
+    private fun onChopGestureTriggered() {
+        if (prefs.isVibrationEnabled()) triggerVibration()
+        flashlightManager.toggleTorch()
     }
 
     private fun triggerVibration() {
@@ -186,7 +302,9 @@ class GestureForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        detector.stop()
+        stopDetectors()
+        unregisterScreenStateReceiver()
+        releaseWakeLock()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

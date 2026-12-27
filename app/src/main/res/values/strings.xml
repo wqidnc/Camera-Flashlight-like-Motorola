@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Moto Camera Gesture</string>
-    <string name="notification_channel_name">Servicio de Gesto de Cámara</string>
-    <string name="notification_title">Detección de Gesto Activa</string>
-    <string name="notification_text">Gira la muñeca 2 veces rápidamente para abrir la cámara</string>
+    <string name="app_name">Moto-Gesture</string>
+    <string name="notification_channel_name">Servicio Moto-Gesture</string>
+    <string name="notification_title">Moto-Gesture Activo</string>
+    <string name="notification_text">Gestos de cámara (giro) y linterna (agitar) activos</string>
+    <string name="widget_name">Moto-Gesture Controles</string>
 </resources>
