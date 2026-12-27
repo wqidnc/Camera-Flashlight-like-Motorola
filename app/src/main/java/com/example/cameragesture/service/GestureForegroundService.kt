@@ -32,7 +32,9 @@ class GestureForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "gesture_service_channel"
+        const val CAMERA_LAUNCH_CHANNEL_ID = "camera_launch_channel"
         const val NOTIFICATION_ID = 1001
+        const val NOTIFICATION_ID_CAMERA = 1002
 
         const val ACTION_START = "com.example.cameragesture.action.START"
         const val ACTION_STOP = "com.example.cameragesture.action.STOP"
@@ -215,16 +217,27 @@ class GestureForegroundService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val manager = getSystemService(NotificationManager::class.java)
+
+            val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notificación de Moto-Gesture"
+                description = "Notificación persistente de Moto-Gesture"
                 setShowBadge(false)
             }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(serviceChannel)
+
+            val cameraLaunchChannel = NotificationChannel(
+                CAMERA_LAUNCH_CHANNEL_ID,
+                "Apertura de Cámara",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Canal prioritario para abrir la cámara desde segundo plano"
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(cameraLaunchChannel)
         }
     }
 
@@ -249,7 +262,7 @@ class GestureForegroundService : Service() {
     private fun onTwistGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 1000L) return
+        if (now - lastCrossGestureTimestamp < 2500L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerCameraVibration()
@@ -259,7 +272,7 @@ class GestureForegroundService : Service() {
     private fun onChopGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 1000L) return
+        if (now - lastCrossGestureTimestamp < 2500L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerFlashlightVibration()
@@ -330,20 +343,35 @@ class GestureForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val cameraNotification = NotificationCompat.Builder(this, CAMERA_LAUNCH_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setContentTitle("Moto-Gesture")
+                .setContentText("Abriendo cámara...")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setFullScreenIntent(pendingIntent, true)
+                .setAutoCancel(true)
+                .build()
+
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            notificationManager.notify(NOTIFICATION_ID_CAMERA, cameraNotification)
+        }
+
         try {
-            pendingIntent.send()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = android.app.ActivityOptions.makeBasic().apply {
+                    setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                }
+                pendingIntent.send(options.toBundle())
+            } else {
+                pendingIntent.send()
+            }
         } catch (e: Exception) {
             try {
                 startActivity(cameraIntent)
             } catch (ex: Exception) {
-                try {
-                    val fallbackIntent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    }
-                    startActivity(fallbackIntent)
-                } catch (e2: Exception) {
-                    e2.printStackTrace()
-                }
+                ex.printStackTrace()
             }
         }
     }
