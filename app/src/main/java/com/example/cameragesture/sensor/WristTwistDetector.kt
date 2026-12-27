@@ -28,7 +28,7 @@ class WristTwistDetector(
     private var lastReversalTimestamp: Long = 0
     private var lastGestureTimestamp: Long = 0
 
-    private val gestureCooldownMs = 2000L
+    private val gestureCooldownMs = 1800L
     private val maxInterTwistDelayMs = 650L
 
     fun start(delay: Int = SensorManager.SENSOR_DELAY_GAME) {
@@ -51,45 +51,26 @@ class WristTwistDetector(
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type != Sensor.TYPE_GYROSCOPE) return
 
-        val now = System.currentTimeMillis()
-
+        val now = event.timestamp / 1_000_000
         if (now - lastGestureTimestamp < gestureCooldownMs) return
 
+        val gx = abs(event.values[0])
         val gy = event.values[1]
-        val gz = event.values[2]
-        val dominantRotation = if (abs(gy) > abs(gz)) gy else gz
-        val threshold = sensitivity.thresholdRadSec
+        val gz = abs(event.values[2])
 
-        if (abs(dominantRotation) > threshold) {
-            val currentDirection = if (dominantRotation > 0) 1 else -1
+        if (now - lastReversalTimestamp > maxInterTwistDelayMs) resetState()
 
-            if (lastDirection != 0 && currentDirection != lastDirection) {
-                val timeSinceLastReversal = now - lastReversalTimestamp
+        if (abs(gy) < sensitivity.thresholdRadSec || abs(gy) < 1.5f * maxOf(gx, gz)) return
 
-                if (timeSinceLastReversal in 50..maxInterTwistDelayMs) {
-                    reversalCount++
-                    lastReversalTimestamp = now
+        val direction = if (gy > 0) 1 else -1
+        if (direction == lastDirection) return
 
-                    if (reversalCount >= 2) {
-                        lastGestureTimestamp = now
-                        resetState()
-                        onGestureDetected()
-                        return
-                    }
-                } else {
-                    reversalCount = 1
-                    lastReversalTimestamp = now
-                }
-            } else if (lastDirection == 0) {
-                lastDirection = currentDirection
-                reversalCount = 1
-                lastReversalTimestamp = now
-            }
-            lastDirection = currentDirection
-        } else {
-            if (lastReversalTimestamp > 0 && (now - lastReversalTimestamp > maxInterTwistDelayMs)) {
-                resetState()
-            }
+        lastDirection = direction
+        lastReversalTimestamp = now
+        if (++reversalCount >= 4) { // ida, vuelta, ida, vuelta
+            lastGestureTimestamp = now
+            resetState()
+            onGestureDetected()
         }
     }
 

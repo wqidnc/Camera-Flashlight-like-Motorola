@@ -23,6 +23,7 @@ class ChopGestureDetector(
 
     var sensitivity: Sensitivity = Sensitivity.MEDIUM
 
+    private var armed = true
     private var lastPeakTimestamp: Long = 0
     private var peakCount = 0
     private var lastGestureTimestamp: Long = 0
@@ -44,40 +45,37 @@ class ChopGestureDetector(
     private fun resetState() {
         peakCount = 0
         lastPeakTimestamp = 0
+        armed = true
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
 
-        val now = System.currentTimeMillis()
+        val now = event.timestamp / 1_000_000
         if (now - lastGestureTimestamp < gestureCooldownMs) return
 
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
 
-        val accelMagnitude = sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH
+        val force = sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH
 
-        if (accelMagnitude > sensitivity.thresholdAccel) {
-            val timeSinceLastPeak = now - lastPeakTimestamp
+        if (force < sensitivity.thresholdAccel * 0.4f) {
+            armed = true
+            return
+        }
+        if (!armed || force < sensitivity.thresholdAccel) return
+        armed = false
 
-            if (lastPeakTimestamp == 0L || timeSinceLastPeak in 60..maxInterChopDelayMs) {
-                peakCount++
-                lastPeakTimestamp = now
+        val gap = now - lastPeakTimestamp
+        if (gap < 150) return
+        if (gap > maxInterChopDelayMs) peakCount = 0
 
-                if (peakCount >= 2) {
-                    lastGestureTimestamp = now
-                    resetState()
-                    onChopDetected()
-                }
-            } else {
-                peakCount = 1
-                lastPeakTimestamp = now
-            }
-        } else {
-            if (lastPeakTimestamp > 0 && (now - lastPeakTimestamp > maxInterChopDelayMs)) {
-                resetState()
-            }
+        lastPeakTimestamp = now
+        if (++peakCount >= 2) {
+            lastGestureTimestamp = now
+            resetState()
+            onChopDetected()
         }
     }
 

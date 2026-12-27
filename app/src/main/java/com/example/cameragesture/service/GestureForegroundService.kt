@@ -1,15 +1,17 @@
 package com.example.cameragesture.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
@@ -76,27 +78,29 @@ class GestureForegroundService : Service() {
     private lateinit var prefs: PreferencesRepository
 
     private var wakeLock: PowerManager.WakeLock? = null
-    private var isScreenOn = true
+    private var lastCrossGestureTimestamp = 0L
 
-    private val screenStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    isScreenOn = false
-                    adjustSensorSamplingRate()
-                }
-                Intent.ACTION_SCREEN_ON -> {
-                    isScreenOn = true
-                    adjustSensorSamplingRate()
-                }
+    private lateinit var sensorManager: SensorManager
+    private var proximitySensor: Sensor? = null
+    private var isNearProximity = false
+
+    private val proximityListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            if (event?.sensor?.type == Sensor.TYPE_PROXIMITY) {
+                val distance = event.values[0]
+                val maxRange = event.sensor.maximumRange
+                isNearProximity = distance < maxRange && distance < 5.0f
             }
         }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
     override fun onCreate() {
         super.onCreate()
         prefs = PreferencesRepository(this)
         flashlightManager = FlashlightManager(this)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
 
         twistDetector = WristTwistDetector(this) {
             onTwistGestureTriggered()
@@ -107,7 +111,7 @@ class GestureForegroundService : Service() {
         }
 
         acquireWakeLock()
-        registerScreenStateReceiver()
+        registerProximitySensor()
         createNotificationChannel()
     }
 
@@ -122,7 +126,7 @@ class GestureForegroundService : Service() {
             }
         }
         if (wakeLock?.isHeld == false) {
-            wakeLock?.acquire(10 * 60 * 1000L)
+            wakeLock?.acquire()
         }
     }
 
@@ -132,20 +136,14 @@ class GestureForegroundService : Service() {
         }
     }
 
-    private fun registerScreenStateReceiver() {
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
+    private fun registerProximitySensor() {
+        proximitySensor?.let {
+            sensorManager.registerListener(proximityListener, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
-        registerReceiver(screenStateReceiver, filter)
     }
 
-    private fun unregisterScreenStateReceiver() {
-        try {
-            unregisterReceiver(screenStateReceiver)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    private fun unregisterProximitySensor() {
+        sensorManager.unregisterListener(proximityListener)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -159,7 +157,7 @@ class GestureForegroundService : Service() {
             }
             ACTION_TOGGLE_FLASHLIGHT -> {
                 flashlightManager.toggleTorch()
-                if (prefs.isVibrationEnabled()) triggerVibration()
+                if (prefs.isVibrationEnabled()) triggerFlashlightVibration()
                 return START_STICKY
             }
             ACTION_UPDATE_CONFIG -> {
@@ -180,21 +178,19 @@ class GestureForegroundService : Service() {
         val chopSens = prefs.getFlashlightSensitivity()
         chopDetector.sensitivity = ChopGestureDetector.Sensitivity.valueOf(chopSens)
 
-        adjustSensorSamplingRate()
+        restartDetectors()
     }
 
-    private fun adjustSensorSamplingRate() {
+    private fun restartDetectors() {
         stopDetectors()
 
         if (!prefs.isServiceEnabled()) return
 
-        val delay = if (isScreenOn) SensorManager.SENSOR_DELAY_GAME else SensorManager.SENSOR_DELAY_UI
-
         if (prefs.isServiceEnabled()) {
-            twistDetector.start(delay)
+            twistDetector.start(SensorManager.SENSOR_DELAY_GAME)
         }
         if (prefs.isFlashlightGestureEnabled()) {
-            chopDetector.start(delay)
+            chopDetector.start(SensorManager.SENSOR_DELAY_GAME)
         }
     }
 
@@ -251,23 +247,50 @@ class GestureForegroundService : Service() {
     }
 
     private fun onTwistGestureTriggered() {
-        if (prefs.isVibrationEnabled()) triggerVibration()
+        val now = System.currentTimeMillis()
+        if (isNearProximity) return
+        if (now - lastCrossGestureTimestamp < 1000L) return
+        lastCrossGestureTimestamp = now
+
+        if (prefs.isVibrationEnabled()) triggerCameraVibration()
         launchCamera()
     }
 
     private fun onChopGestureTriggered() {
-        if (prefs.isVibrationEnabled()) triggerVibration()
+        val now = System.currentTimeMillis()
+        if (isNearProximity) return
+        if (now - lastCrossGestureTimestamp < 1000L) return
+        lastCrossGestureTimestamp = now
+
+        if (prefs.isVibrationEnabled()) triggerFlashlightVibration()
         flashlightManager.toggleTorch()
     }
 
-    private fun triggerVibration() {
+    private fun triggerCameraVibration() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                val vibrator = vibratorManager.defaultVibrator
+                val vibrator = (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 80, 60, 80), -1))
+            } else {
+                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 80, 60, 80), -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(longArrayOf(0, 80, 60, 80), -1)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun triggerFlashlightVibration() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vibrator = (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
                 vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
-                @Suppress("DEPRECATION")
                 val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -282,7 +305,16 @@ class GestureForegroundService : Service() {
     }
 
     private fun launchCamera() {
-        val cameraIntent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
+        val keyguardManager = getSystemService(KeyguardManager::class.java)
+        val isLocked = keyguardManager?.isKeyguardLocked == true
+
+        val action = if (isLocked) {
+            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE
+        } else {
+            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+        }
+
+        val cameraIntent = Intent(action).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
@@ -303,7 +335,7 @@ class GestureForegroundService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopDetectors()
-        unregisterScreenStateReceiver()
+        unregisterProximitySensor()
         releaseWakeLock()
     }
 
