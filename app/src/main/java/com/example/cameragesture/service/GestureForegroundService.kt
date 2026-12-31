@@ -186,10 +186,10 @@ class GestureForegroundService : Service() {
         if (!prefs.isServiceEnabled()) return
 
         if (prefs.isServiceEnabled()) {
-            twistDetector.start(SensorManager.SENSOR_DELAY_GAME)
+            twistDetector.start(SensorManager.SENSOR_DELAY_FASTEST)
         }
         if (prefs.isFlashlightGestureEnabled()) {
-            chopDetector.start(SensorManager.SENSOR_DELAY_GAME)
+            chopDetector.start(SensorManager.SENSOR_DELAY_FASTEST)
         }
     }
 
@@ -239,7 +239,7 @@ class GestureForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -249,7 +249,7 @@ class GestureForegroundService : Service() {
     private fun onTwistGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 2000L) return
+        if (now - lastCrossGestureTimestamp < 1200L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerCameraVibration()
@@ -259,7 +259,7 @@ class GestureForegroundService : Service() {
     private fun onChopGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 2000L) return
+        if (now - lastCrossGestureTimestamp < 1200L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerFlashlightVibration()

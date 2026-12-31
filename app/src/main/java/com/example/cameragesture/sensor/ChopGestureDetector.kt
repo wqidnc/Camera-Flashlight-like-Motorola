@@ -14,9 +14,9 @@ class ChopGestureDetector(
 ) : SensorEventListener {
 
     enum class Sensitivity(val thresholdAccel: Float) {
-        LOW(18.0f),
-        MEDIUM(14.0f),
-        HIGH(10.5f)
+        LOW(16.0f),
+        MEDIUM(12.0f),
+        HIGH(8.5f)
     }
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -31,10 +31,10 @@ class ChopGestureDetector(
     private var lastGestureTimestamp: Long = 0
     private var currentGyroRotation = 0.0f
 
-    private val gestureCooldownMs = 1500L
-    private val maxInterChopDelayMs = 600L
+    private val gestureCooldownMs = 1400L
+    private val maxInterChopDelayMs = 700L
 
-    fun start(delay: Int = SensorManager.SENSOR_DELAY_GAME) {
+    fun start(delay: Int = SensorManager.SENSOR_DELAY_FASTEST) {
         accelerometer?.let {
             sensorManager.registerListener(this, it, delay)
         }
@@ -66,11 +66,6 @@ class ChopGestureDetector(
 
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        if (currentGyroRotation > 1.8f) {
-            resetState()
-            return
-        }
-
         val now = event.timestamp / 1_000_000
         if (now - lastGestureTimestamp < gestureCooldownMs) return
 
@@ -80,7 +75,7 @@ class ChopGestureDetector(
 
         val force = sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH
 
-        if (force < sensitivity.thresholdAccel * 0.4f) {
+        if (force < sensitivity.thresholdAccel * 0.35f) {
             armed = true
             return
         }
@@ -88,7 +83,7 @@ class ChopGestureDetector(
         armed = false
 
         val gap = now - lastPeakTimestamp
-        if (gap < 150) return
+        if (gap < 80) return
         if (gap > maxInterChopDelayMs) peakCount = 0
 
         lastPeakTimestamp = now

@@ -14,9 +14,9 @@ class WristTwistDetector(
 ) : SensorEventListener {
 
     enum class Sensitivity(val thresholdRadSec: Float) {
-        LOW(4.5f),
-        MEDIUM(3.5f),
-        HIGH(2.5f)
+        LOW(4.2f),
+        MEDIUM(3.0f),
+        HIGH(2.0f)
     }
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -31,10 +31,10 @@ class WristTwistDetector(
     private var lastGestureTimestamp: Long = 0
     private var currentAccelForce = 0.0f
 
-    private val gestureCooldownMs = 1800L
-    private val maxInterTwistDelayMs = 650L
+    private val gestureCooldownMs = 1500L
+    private val maxInterTwistDelayMs = 750L
 
-    fun start(delay: Int = SensorManager.SENSOR_DELAY_GAME) {
+    fun start(delay: Int = SensorManager.SENSOR_DELAY_FASTEST) {
         gyroscope?.let {
             sensorManager.registerListener(this, it, delay)
         }
@@ -68,11 +68,6 @@ class WristTwistDetector(
 
         if (event.sensor.type != Sensor.TYPE_GYROSCOPE) return
 
-        if (currentAccelForce > 13.0f) {
-            resetState()
-            return
-        }
-
         val now = event.timestamp / 1_000_000
         if (now - lastGestureTimestamp < gestureCooldownMs) return
 
@@ -82,17 +77,30 @@ class WristTwistDetector(
 
         if (now - lastReversalTimestamp > maxInterTwistDelayMs) resetState()
 
-        if (abs(gy) < sensitivity.thresholdRadSec || abs(gy) < 1.5f * maxOf(gx, gz)) return
+        val absGy = abs(gy)
+        if (absGy < sensitivity.thresholdRadSec || absGy < 1.2f * maxOf(gx, gz)) return
 
         val direction = if (gy > 0) 1 else -1
         if (direction == lastDirection) return
 
-        lastDirection = direction
-        lastReversalTimestamp = now
-        if (++reversalCount >= 4) {
-            lastGestureTimestamp = now
-            resetState()
-            onGestureDetected()
+        val timeSinceLastReversal = now - lastReversalTimestamp
+
+        if (lastReversalTimestamp == 0L || timeSinceLastReversal in 20..maxInterTwistDelayMs) {
+            lastDirection = direction
+            lastReversalTimestamp = now
+            reversalCount++
+
+            val requiredReversals = if (absGy > 4.5f) 3 else 4
+
+            if (reversalCount >= requiredReversals) {
+                lastGestureTimestamp = now
+                resetState()
+                onGestureDetected()
+            }
+        } else {
+            lastDirection = direction
+            lastReversalTimestamp = now
+            reversalCount = 1
         }
     }
 
