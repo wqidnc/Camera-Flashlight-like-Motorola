@@ -24,3 +24,7 @@ Hice este analisis en virus total para que no tengan desconfianza al descarger l
 He movido el apk donde usualmente lo pone Android studio y lo aloje en la carpeta llamada APK
 
 Ahi colocare los apk's mas recientes 
+
+## Versiones
+
+Por ahora esta en fase de prubea ya que aun tiene varios errores que aunque no son grandes dificultan el uso de la aplicacion
