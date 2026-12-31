@@ -249,7 +249,7 @@ class GestureForegroundService : Service() {
     private fun onTwistGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 2500L) return
+        if (now - lastCrossGestureTimestamp < 2000L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerCameraVibration()
@@ -259,7 +259,7 @@ class GestureForegroundService : Service() {
     private fun onChopGestureTriggered() {
         val now = System.currentTimeMillis()
         if (isNearProximity) return
-        if (now - lastCrossGestureTimestamp < 2500L) return
+        if (now - lastCrossGestureTimestamp < 2000L) return
         lastCrossGestureTimestamp = now
 
         if (prefs.isVibrationEnabled()) triggerFlashlightVibration()
@@ -307,12 +307,34 @@ class GestureForegroundService : Service() {
     }
 
     private fun launchCamera() {
-        val intent = Intent(this, CameraBridgeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val bridgeIntent = Intent(this, CameraBridgeActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            (System.currentTimeMillis() % 10000).toInt(),
+            bridgeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         try {
-            startActivity(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = android.app.ActivityOptions.makeBasic().apply {
+                    setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                }
+                pendingIntent.send(options.toBundle())
+            } else {
+                pendingIntent.send()
+            }
         } catch (e: Exception) {
-            android.util.Log.e("MotoGesture", "No se pudo abrir la cámara", e)
+            try {
+                startActivity(bridgeIntent)
+            } catch (ex: Exception) {
+                android.util.Log.e("MotoGesture", "No se pudo abrir la cámara", ex)
+            }
         }
     }
 

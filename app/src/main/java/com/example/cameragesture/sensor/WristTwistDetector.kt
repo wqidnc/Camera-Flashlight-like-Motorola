@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 class WristTwistDetector(
     context: Context,
@@ -20,6 +21,7 @@ class WristTwistDetector(
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
     var sensitivity: Sensitivity = Sensitivity.MEDIUM
 
@@ -27,12 +29,16 @@ class WristTwistDetector(
     private var reversalCount = 0
     private var lastReversalTimestamp: Long = 0
     private var lastGestureTimestamp: Long = 0
+    private var currentAccelForce = 0.0f
 
     private val gestureCooldownMs = 1800L
     private val maxInterTwistDelayMs = 650L
 
     fun start(delay: Int = SensorManager.SENSOR_DELAY_GAME) {
         gyroscope?.let {
+            sensorManager.registerListener(this, it, delay)
+        }
+        accelerometer?.let {
             sensorManager.registerListener(this, it, delay)
         }
     }
@@ -46,10 +52,26 @@ class WristTwistDetector(
         lastDirection = 0
         reversalCount = 0
         lastReversalTimestamp = 0
+        currentAccelForce = 0.0f
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event?.sensor?.type != Sensor.TYPE_GYROSCOPE) return
+        if (event == null) return
+
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            val ax = event.values[0]
+            val ay = event.values[1]
+            val az = event.values[2]
+            currentAccelForce = sqrt(ax * ax + ay * ay + az * az) - SensorManager.GRAVITY_EARTH
+            return
+        }
+
+        if (event.sensor.type != Sensor.TYPE_GYROSCOPE) return
+
+        if (currentAccelForce > 13.0f) {
+            resetState()
+            return
+        }
 
         val now = event.timestamp / 1_000_000
         if (now - lastGestureTimestamp < gestureCooldownMs) return
@@ -67,7 +89,7 @@ class WristTwistDetector(
 
         lastDirection = direction
         lastReversalTimestamp = now
-        if (++reversalCount >= 4) { // ida, vuelta, ida, vuelta
+        if (++reversalCount >= 4) {
             lastGestureTimestamp = now
             resetState()
             onGestureDetected()
